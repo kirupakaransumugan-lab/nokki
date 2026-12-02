@@ -1,0 +1,28 @@
+# systemd unit: keeps PingBoard running and restarts it on crash or reboot.
+# Install: sudo cp deploy/ec2/pingboard.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#          sudo systemctl enable --now pingboard
+[Unit]
+Description=PingBoard (Next.js app + background scheduler)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pingboard
+WorkingDirectory=/opt/pingboard/apps/web
+# Secrets live here (chmod 600, owned by root). Never in the git repository.
+EnvironmentFile=/etc/pingboard/pingboard.env
+Environment=NODE_ENV=production
+Environment=PORT=3000
+ExecStart=/usr/bin/corepack pnpm start
+Restart=always
+RestartSec=5
+
+# Basic hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

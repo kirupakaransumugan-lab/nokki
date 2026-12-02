@@ -9,11 +9,13 @@ import {
 
 /**
  * AWS S3 storage for the app itself (PRD: status page logos + nightly backups).
- * Configure in apps/web/.env.local: AWS_REGION, S3_BUCKET, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY.
- * The SDK reads the two key variables automatically. Keep the bucket private: files are served through the app.
+ * Needs AWS_REGION and S3_BUCKET. Credentials come from the AWS SDK's default chain:
+ *  - on EC2: the instance's IAM role (recommended: no keys stored on the server at all)
+ *  - locally: AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY in apps/web/.env.local
+ * Keep the bucket private: files are served through the app.
  */
 export function s3Configured(): boolean {
-  return Boolean(process.env.S3_BUCKET && process.env.AWS_REGION && process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY);
+  return Boolean(process.env.S3_BUCKET && process.env.AWS_REGION);
 }
 
 const g = globalThis as unknown as { s3?: S3Client };

@@ -62,5 +62,10 @@ export function buildDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   const user = encodeURIComponent(values.user as string);
   const password = encodeURIComponent(values.password as string);
   const name = encodeURIComponent(values.name as string);
-  return `mysql://${user}:${password}@${values.host}:${values.port}/${name}`;
+
+  // Optional TLS (AWS RDS / Aiven): DATABASE_SSL_CA = absolute path to the provider's CA bundle,
+  // e.g. /etc/pingboard/rds-global-bundle.pem. The server certificate is then verified ("strict").
+  const ca = env.DATABASE_SSL_CA;
+  const ssl = ca ? `?sslcert=${encodeURIComponent(ca)}&sslaccept=strict` : "";
+  return `mysql://${user}:${password}@${values.host}:${values.port}/${name}${ssl}`;
 }

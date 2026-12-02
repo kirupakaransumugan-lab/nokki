@@ -1,0 +1,11 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PingBoardAmplifyReadOnly",
+      "Effect": "Allow",
+      "Action": ["amplify:ListApps", "amplify:ListBranches", "amplify:ListJobs"],
+      "Resource": "*"
+    }
+  ]
+}
