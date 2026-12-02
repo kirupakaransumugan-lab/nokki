@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { signOut } from "next-auth/react";
-import { CircleCheck, Download, Loader2, RefreshCw, Send, Trash2, TriangleAlert } from "lucide-react";
+import { CircleCheck, Copy, Download, Loader2, RefreshCw, Send, Trash2, TriangleAlert } from "lucide-react";
 import { btn, Card, inputClass, StatusChip } from "@/frontend/components/ui/ui";
 import { PROVIDER_NAMES, ProviderLogo } from "@/frontend/components/shared/provider-logo";
 import { apiSend, timeAgo } from "@/frontend/lib/format";
@@ -73,7 +73,50 @@ export function ProfileSection({ profile, timezones }: { profile: { name: string
 // ---------------------------------------------------------------- integrations
 
 type ProviderId = "github" | "vercel" | "netlify" | "railway" | "aws_amplify";
-type Integration = { id: string; provider: ProviderId; teamId: string | null; status: string; lastSyncedAt: string | null; projectCount: number };
+type Webhook = { path: string; secret: string | null; signed: boolean };
+type Integration = { id: string; provider: ProviderId; teamId: string | null; status: string; lastSyncedAt: string | null; projectCount: number; webhook: Webhook | null };
+
+/** Where to paste the webhook in each provider (instant updates instead of waiting for the 10-minute sync). */
+const WEBHOOK_HELP: Partial<Record<ProviderId, string>> = {
+  github: "On each repo: Settings → Webhooks → Add webhook. Paste the URL, content type application/json, paste the secret, and pick \"Send me everything\" (or push, pull requests, PR reviews and issues).",
+  netlify: "Site configuration → Notifications → Deploy notifications → Add notification → HTTP POST request. Event: deploy succeeded / failed / started. Paste the URL and put the secret in \"JWS secret token\".",
+  vercel: "Team Settings → Webhooks → Create webhook. Events: deployment created, succeeded, error, canceled. Paste the URL (the token in it proves the call is yours).",
+  railway: "Project → Settings → Webhooks → paste the URL (the token in it proves the call is yours).",
+};
+
+function CopyField({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex items-center gap-2">
+      <span className="w-14 shrink-0 text-sm text-text-muted">{label}</span>
+      <code className="min-w-0 flex-1 truncate rounded-lg bg-black/40 px-3 py-2 text-sm">{value}</code>
+      <button
+        type="button"
+        className={btn.icon}
+        aria-label={`Copy ${label.toLowerCase()}`}
+        onClick={() => void navigator.clipboard.writeText(value).then(() => setCopied(true), () => setCopied(false))}
+      >
+        {copied ? <CircleCheck className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />}
+      </button>
+    </div>
+  );
+}
+
+function WebhookDetails({ provider, webhook, origin }: { provider: ProviderId; webhook: Webhook; origin: string }) {
+  return (
+    <details className="basis-full rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3">
+      <summary className="cursor-pointer text-sm font-medium">Webhook for instant updates (optional)</summary>
+      <div className="mt-3 space-y-2">
+        <CopyField label="URL" value={`${origin}${webhook.path}`} />
+        {webhook.secret && <CopyField label="Secret" value={webhook.secret} />}
+        <p className="text-sm text-text-muted">{WEBHOOK_HELP[provider]}</p>
+        {origin.includes("localhost") && (
+          <p className="text-sm text-accent-2">Providers can&apos;t reach localhost. Use your deployed URL (or a tunnel) for webhooks.</p>
+        )}
+      </div>
+    </details>
+  );
+}
 
 const TOKEN_HELP: Record<ProviderId, string> = {
   github: "GitHub → Settings → Developer settings → Personal access tokens → Fine-grained: read-only access to Metadata and Contents (or a classic token with the repo scope for private repos).",
@@ -86,7 +129,7 @@ const TOKEN_HELP: Record<ProviderId, string> = {
 
 const AWS_REGIONS = ["us-east-1", "us-east-2", "us-west-1", "us-west-2", "ca-central-1", "eu-west-1", "eu-west-2", "eu-central-1", "eu-north-1", "ap-south-1", "ap-southeast-1", "ap-southeast-2", "ap-northeast-1", "ap-northeast-2", "sa-east-1"];
 
-export function IntegrationsSection({ integrations, encryptionReady }: { integrations: Integration[]; encryptionReady: boolean }) {
+export function IntegrationsSection({ integrations, encryptionReady, origin }: { integrations: Integration[]; encryptionReady: boolean; origin: string }) {
   const router = useRouter();
   const [provider, setProvider] = useState<ProviderId>("github");
   const [busy, setBusy] = useState<string | null>(null);
@@ -150,6 +193,7 @@ export function IntegrationsSection({ integrations, encryptionReady }: { integra
             <button type="button" aria-label={`Disconnect ${i.provider}`} disabled={!!busy} onClick={() => act(i.id, "delete")} className={`${btn.icon} hover:border-danger/50 hover:text-danger`}>
               <Trash2 className="h-4 w-4" />
             </button>
+            {i.webhook && <WebhookDetails provider={i.provider} webhook={i.webhook} origin={origin} />}
           </li>
         ))}
       </ul>
@@ -189,7 +233,7 @@ export function IntegrationsSection({ integrations, encryptionReady }: { integra
         </button>
       </form>
       <p className="mt-2 text-sm text-text-muted">{TOKEN_HELP[provider]} Tokens are encrypted before they&apos;re stored and never shown again.</p>
-      <p className="mt-1 text-sm text-text-muted">Everything re-syncs automatically every 10 minutes.</p>
+      <p className="mt-1 text-sm text-text-muted">Everything re-syncs automatically every 10 minutes. Add a webhook to an integration for instant updates.</p>
       <div className="mt-3"><Notice msg={msg} /></div>
     </Card>
   );

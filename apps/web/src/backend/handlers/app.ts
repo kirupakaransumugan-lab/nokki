@@ -14,6 +14,7 @@ import {
   testChannel,
   updateProfile,
 } from "@/backend/services/settings/settings";
+import { listRepos, parseRepoQuery, setRepoPinned, syncRepos } from "@/backend/services/repos/repos";
 import { authed } from "./wrap";
 
 // ---- tasks: /api/tasks, /api/tasks/:id
@@ -67,3 +68,10 @@ export const accountExport = authed("account:export", async ({ userId }) => {
     },
   });
 });
+
+// ---- repos: /api/repos, /api/repos/:id (pin), /api/repos/sync
+export const reposGet = authed("repos:list", ({ userId, request }) =>
+  listRepos(userId, parseRepoQuery(Object.fromEntries(new URL(request.url).searchParams))),
+);
+export const repoPatch = authed("repos:update", async ({ userId, params, body }) => setRepoPinned(userId, params.id ?? "", await body()));
+export const reposSync = authed("repos:sync", ({ userId }) => syncRepos(userId));

@@ -23,12 +23,40 @@ async function safely(name: string, job: () => Promise<unknown>) {
   }
 }
 
+/** One uptime pass: checks every due monitor (BATCH_SIZE at a time, CONCURRENCY in parallel). */
+export async function runDueChecks(): Promise<number> {
+  // UTC_TIMESTAMP, not NOW(): Prisma stores UTC, NOW() would use the MySQL server's local timezone.
+  const due = await getDb().$queryRaw<{ id: string }[]>`
+    SELECT id FROM monitors
+    WHERE status <> 'paused'
+      AND (last_checked_at IS NULL OR last_checked_at <= UTC_TIMESTAMP(3) - INTERVAL interval_sec SECOND)
+    ORDER BY last_checked_at ASC
+    LIMIT ${BATCH_SIZE}`;
+  for (let i = 0; i < due.length; i += CONCURRENCY) {
+    await Promise.allSettled(due.slice(i, i + CONCURRENCY).map((row) => runCheck(row.id)));
+  }
+  return due.length;
+}
+
+/** Nightly maintenance, each step isolated: rollups + pruning, SSL expiry, DB backup (no-op unless S3 is set). */
+export async function runDailyMaintenance(): Promise<void> {
+  await safely("nightly rollup", runNightlyRollup);
+  await safely("ssl check", runSslChecks);
+  await safely("db backup", runDatabaseBackup);
+}
+
+/** Set PINGBOARD_SCHEDULER=off on the web app when apps/worker runs the jobs, so they don't run twice. */
+export function inProcessSchedulerEnabled(): boolean {
+  return (process.env.PINGBOARD_SCHEDULER ?? "on").toLowerCase() !== "off";
+}
+
 /**
  * In-process scheduler (started once per server from src/instrumentation.ts):
  *  - every 15 s : uptime checks for due monitors
  *  - every 10 min: GitHub + Vercel/Netlify/Railway sync
  *  - daily after 00:30 UTC: rollups + pruning (stats.rollup) and SSL expiry (ssl.check)
- * Later (PRD section 6) this moves to the BullMQ worker so jobs run even when the web app sleeps.
+ * apps/worker runs the same jobs on BullMQ/Valkey, so they keep running when the web app sleeps;
+ * deploy it and set PINGBOARD_SCHEDULER=off here.
  */
 export function startUptimeScheduler(): void {
   if (g.uptimeTimer) return;
@@ -37,18 +65,7 @@ export function startUptimeScheduler(): void {
   const tick = async () => {
     if (running) return; // previous tick still busy: skip instead of piling up
     running = true;
-    await safely("uptime tick", async () => {
-      // UTC_TIMESTAMP, not NOW(): Prisma stores UTC, NOW() would use the MySQL server's local timezone.
-      const due = await getDb().$queryRaw<{ id: string }[]>`
-        SELECT id FROM monitors
-        WHERE status <> 'paused'
-          AND (last_checked_at IS NULL OR last_checked_at <= UTC_TIMESTAMP(3) - INTERVAL interval_sec SECOND)
-        ORDER BY last_checked_at ASC
-        LIMIT ${BATCH_SIZE}`;
-      for (let i = 0; i < due.length; i += CONCURRENCY) {
-        await Promise.allSettled(due.slice(i, i + CONCURRENCY).map((row) => runCheck(row.id)));
-      }
-    });
+    await safely("uptime tick", runDueChecks);
     running = false;
   };
 
@@ -58,9 +75,7 @@ export function startUptimeScheduler(): void {
     const afterHalfPast = now.getUTCHours() > 0 || now.getUTCMinutes() >= 30;
     if (!afterHalfPast || g.lastDailyRun === today) return;
     g.lastDailyRun = today;
-    await safely("nightly rollup", runNightlyRollup);
-    await safely("ssl check", runSslChecks);
-    await safely("db backup", runDatabaseBackup); // no-op unless S3 is configured
+    await runDailyMaintenance();
   };
 
   g.uptimeTimer = setInterval(tick, TICK_MS);

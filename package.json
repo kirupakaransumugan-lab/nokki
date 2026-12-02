@@ -9,7 +9,9 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "db:up": "docker compose up -d",
-    "db:down": "docker compose down"
+    "db:down": "docker compose down",
+    "worker": "pnpm --filter @pingboard/worker start",
+    "test:e2e": "pnpm --filter @pingboard/web test:e2e"
   },
   "devDependencies": {
     "turbo": "^2.1.0",

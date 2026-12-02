@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM"], // DOM: web job code passes fetch({ cache }), which Node accepts but @types/node omits
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    // The worker runs the web app's job code (apps/web/src/backend) instead of duplicating it.
+    "paths": { "@/*": ["../web/src/*"] }
+  },
+  "include": ["src/**/*.ts", "tests/**/*.ts"]
+}

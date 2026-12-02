@@ -30,7 +30,10 @@ function pointsTrend(current: number | null, previous: number | null): Trend {
   return { value: `${diff >= 0 ? "+" : ""}${diff}%`, direction: diff >= 0 ? "up" : "down" };
 }
 
-const toNumber = (v: unknown) => Number(v ?? 0);
+/** Stats tables store whole days, so a "since" filter must start at midnight UTC to include that day. */
+const startOfUtcDay = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+
+const toNumber =(v: unknown) => Number(v ?? 0);
 const pct = (ok: number, total: number) => (total > 0 ? Math.round((ok / total) * 10000) / 100 : null);
 
 // ---------- queries (all scoped to userId) ----------
@@ -118,6 +121,7 @@ export async function getDashboardOverview(userId: string, range: RangeKey): Pro
     issues,
     monitorStatuses,
     integrationCount,
+    prStats,
     latestDeploys,
     projects,
   ] = await Promise.all([
@@ -135,6 +139,16 @@ export async function getDashboardOverview(userId: string, range: RangeKey): Pro
     db.repository.aggregate({ where: { userId }, _sum: { openIssues: true } }),
     db.monitor.groupBy({ by: ["status"], where: { userId }, _count: { _all: true } }),
     db.integration.count({ where: { userId } }),
+    // Until the github_daily_stats migration is applied (and the server restarted with the new Prisma client),
+    // show "—" instead of failing the whole dashboard. The async wrapper also catches a synchronous TypeError.
+    (async () =>
+      db.githubDailyStat.aggregate({
+        where: { userId, day: { gte: startOfUtcDay(since) } },
+        _sum: { pullRequests: true, codeReviews: true },
+      }))().catch((err) => {
+        console.error("[dashboard] PR stats unavailable (is the github_daily_stats migration applied?):", err instanceof Error ? err.message : err);
+        return null;
+      }),
     db.deployment.findMany({
       where: byUser,
       orderBy: { createdAt: "desc" },
@@ -151,7 +165,7 @@ export async function getDashboardOverview(userId: string, range: RangeKey): Pro
       where: { userId, status: "active" },
       orderBy: { updatedAt: "desc" },
       take: 3,
-      select: { id: true, name: true, type: true, icon: true, monitor: { select: { status: true } } },
+      select: { id: true, name: true, type: true, icon: true, monitor: { select: { id: true, status: true } } },
     }),
   ]);
 
@@ -190,7 +204,13 @@ export async function getDashboardOverview(userId: string, range: RangeKey): Pro
       contributions: commitsNow,
       trend: percentTrend(commitsNow, commitsPrev),
       weeks: buildHeatmap(commitDays, now),
-      totals: { commits: commitsNow, pullRequests: null, issues: issues._sum.openIssues ?? 0, codeReviews: null },
+      totals: {
+        commits: commitsNow,
+        // null (shown as "—") until GitHub is connected; 0 is a real "none in this period"
+        pullRequests: repoCount > 0 && prStats ? (prStats._sum.pullRequests ?? 0) : null,
+        issues: issues._sum.openIssues ?? 0,
+        codeReviews: repoCount > 0 && prStats ? (prStats._sum.codeReviews ?? 0) : null,
+      },
     },
     uptime: {
       monitorCount,
@@ -214,6 +234,7 @@ export async function getDashboardOverview(userId: string, range: RangeKey): Pro
       type: p.type,
       icon: p.icon,
       health: HEALTH[p.monitor?.status ?? ""] ?? null,
+      monitorId: p.monitor?.id ?? null,
     })),
   };
 }

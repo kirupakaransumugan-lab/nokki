@@ -44,9 +44,16 @@ export function RecentDeploymentsPanel({ items, connected }: { items: RecentDepl
       <PanelHeader title="Recent Deployments" href="/deploys" />
       {items.length === 0 ? (
         <EmptyRow>
-          {connected
-            ? "No deployments yet. They'll appear here after your next deploy."
-            : "No hosting provider connected yet. Connecting Vercel, Netlify or Railway is coming soon."}
+          {connected ? (
+            "No deployments yet. They'll appear here after your next deploy or sync."
+          ) : (
+            <>
+              No hosting provider connected yet.{" "}
+              <Link href="/settings#integrations" className="font-medium text-accent hover:underline">
+                Connect Vercel, Netlify, Railway or AWS Amplify
+              </Link>
+            </>
+          )}
         </EmptyRow>
       ) : (
         <ul className="mt-5 space-y-3">
@@ -108,7 +115,10 @@ export function MyProjectsPanel({ items }: { items: ProjectSummary[] }) {
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-accent/20">
                   <Icon className="h-6 w-6 text-accent" aria-hidden="true" />
                 </span>
-                <Link href="/projects" className="min-w-0 flex-1 truncate text-lg font-medium hover:underline">
+                <Link
+                  href={p.monitorId ? `/uptime/${p.monitorId}` : `/projects?q=${encodeURIComponent(p.name)}`}
+                  className="min-w-0 flex-1 truncate text-lg font-medium hover:underline"
+                >
                   {p.name}
                 </Link>
                 <span className="hidden rounded-lg bg-accent/15 px-2.5 py-1 text-[15px] sm:inline">{PROJECT_TYPE_LABELS[p.type]}</span>

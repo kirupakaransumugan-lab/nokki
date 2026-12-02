@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { signOut } from "next-auth/react";
 import { Bell, ChevronDown, LogOut, Search, Settings, ShieldCheck } from "lucide-react";
 import { LogoMark } from "@/frontend/components/landing/logo";
+import { LiveUpdates } from "./live-updates";
 
 type TopbarUser = { name: string; email: string; role: "user" | "admin" };
 
@@ -129,6 +130,7 @@ export function Topbar({ user }: { user: TopbarUser }) {
         <LogoMark />
       </Link>
       <SearchBox />
+      <LiveUpdates />
       <Link
         href="/notifications"
         aria-label="Notifications"

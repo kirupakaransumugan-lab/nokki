@@ -118,6 +118,7 @@ model User {
 
   integrations Integration[]
   repositories Repository[]
+  githubStats  GithubDailyStat[]
   monitors     Monitor[]
   tasks         Task[]
   projects      Project[]
@@ -295,6 +296,20 @@ model CommitDailyStat {
 
   @@id([repositoryId, day])
   @@map("commit_daily_stats")
+}
+
+/// Pull requests opened and reviewed by the user per day (dashboard PR / Code Review totals).
+/// Filled by the GitHub sync from the search API; per user, not per repo, because GitHub search counts across repos.
+model GithubDailyStat {
+  userId       String   @map("user_id") @db.Char(25)
+  day          DateTime @db.Date
+  pullRequests Int      @default(0) @map("pull_requests")
+  codeReviews  Int      @default(0) @map("code_reviews")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@map("github_daily_stats")
 }
 
 // ---------------------------------------------------------------- deployments

@@ -3,6 +3,8 @@ import { AlertChannelsSection, DataSection, IntegrationsSection, ProfileSection 
 import { StorageSection } from "@/frontend/components/settings/storage-section";
 import { PageHeader } from "@/frontend/components/ui/ui";
 
+type Webhook = { path: string; secret: string | null; signed: boolean };
+
 type Settings = {
   profile: { name: string; email: string; timezone: string; plan: string; role: string; createdAt: string };
   timezones: string[];
@@ -10,7 +12,7 @@ type Settings = {
   s3Ready: boolean;
   availability: { email: boolean; telegram: boolean; discord: boolean };
   channels: { id: string; type: "email" | "telegram" | "discord"; target: string; isEnabled: boolean; verifiedAt: string | null }[];
-  integrations: { id: string; provider: "vercel" | "netlify" | "railway" | "github" | "aws_amplify"; teamId: string | null; status: string; lastSyncedAt: string | null; projectCount: number }[];
+  integrations: { id: string; provider: "vercel" | "netlify" | "railway" | "github" | "aws_amplify"; teamId: string | null; status: string; lastSyncedAt: string | null; projectCount: number; webhook: Webhook | null }[];
 };
 
 const SECTIONS = [
@@ -22,7 +24,7 @@ const SECTIONS = [
   ["danger", "Danger zone"],
 ] as const;
 
-export default function SettingsView({ data }: { data: Settings }) {
+export default function SettingsView({ data, origin }: { data: Settings; origin: string }) {
   return (
     <div className="space-y-6">
       <PageHeader title="Settings" subtitle="Profile, integrations, alert channels, storage and your data." />
@@ -34,7 +36,7 @@ export default function SettingsView({ data }: { data: Settings }) {
         ))}
       </nav>
       <ProfileSection profile={data.profile} timezones={data.timezones} />
-      <IntegrationsSection integrations={data.integrations} encryptionReady={data.encryptionReady} />
+      <IntegrationsSection integrations={data.integrations} encryptionReady={data.encryptionReady} origin={origin} />
       <AlertChannelsSection channels={data.channels} availability={data.availability} encryptionReady={data.encryptionReady} />
       <StorageSection s3Ready={data.s3Ready} isAdmin={data.profile.role === "admin"} />
       <DataSection email={data.profile.email} />

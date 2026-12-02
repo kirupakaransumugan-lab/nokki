@@ -1,5 +1,6 @@
 import "server-only";
 import { getDb } from "@pingboard/db";
+import { countByDay, mergeDailyStats } from "./github-stats";
 import { ProviderAuthError } from "./providers";
 
 /**
@@ -11,6 +12,7 @@ const API = "https://api.github.com";
 const HEATMAP_DAYS = 22 * 7; // PRD F-04: last 22 weeks
 const MAX_REPOS_FOR_COMMITS = 30;
 const MAX_COMMIT_PAGES = 3; // 300 commits per repo per sync
+const MAX_SEARCH_PAGES = 3; // 300 PRs / reviews per sync
 
 type GhUser = { login: string; id: number };
 type GhRepo = {
@@ -116,6 +118,14 @@ export async function syncGitHub(userId: string, token: string): Promise<{ repos
     totalCommits += [...perDay.values()].reduce((a, b) => a + b, 0);
   }
 
+  // Pull requests opened and reviewed by this user (dashboard totals). One search covers every repo.
+  // A search failure (e.g. its stricter rate limit) must not fail the repo/commit sync above.
+  const prStats = await syncPullRequestStats(userId, me.login, token, since).catch((err) => {
+    if (err instanceof ProviderAuthError) throw err;
+    console.error("[github] PR stats skipped:", err instanceof Error ? err.message : err);
+    return { pullRequests: 0, codeReviews: 0 };
+  });
+
   // Link projects whose GitHub URL matches a synced repo.
   const unlinked = await db.project.findMany({ where: { userId, repositoryId: null, repoUrl: { not: null } }, select: { id: true, repoUrl: true } });
   for (const p of unlinked) {
@@ -123,5 +133,43 @@ export async function syncGitHub(userId: string, token: string): Promise<{ repos
     if (repo) await db.project.update({ where: { id: p.id }, data: { repositoryId: repo.id } });
   }
 
-  return { repos: repos.length, commits: totalCommits };
+  return { repos: repos.length, commits: totalCommits, ...prStats };
+}
+
+type GhSearch = { total_count: number; items: { created_at: string; updated_at: string }[] };
+
+/** Search results for `query`, up to MAX_SEARCH_PAGES pages (the search API allows 30 requests/minute). */
+async function searchIssues(query: string, token: string) {
+  const items: GhSearch["items"] = [];
+  for (let page = 1; page <= MAX_SEARCH_PAGES; page++) {
+    const res = await gh<GhSearch>(`/search/issues?q=${encodeURIComponent(query)}&per_page=100&page=${page}`, token);
+    items.push(...(res?.items ?? []));
+    if (!res || res.items.length < 100) break;
+  }
+  return items;
+}
+
+/**
+ * PRs authored (by creation day) and PRs reviewed (by last-update day: the search API has no review date,
+ * so this is the closest available signal). Replaces the window's rows so re-syncs never double count.
+ */
+async function syncPullRequestStats(userId: string, login: string, token: string, since: Date) {
+  const day = since.toISOString().slice(0, 10);
+  const [authored, reviewed] = await Promise.all([
+    searchIssues(`type:pr author:${login} created:>=${day}`, token),
+    searchIssues(`type:pr reviewed-by:${login} -author:${login} updated:>=${day}`, token),
+  ]);
+  const rows = mergeDailyStats(
+    countByDay(authored, (i) => i.created_at, since),
+    countByDay(reviewed, (i) => i.updated_at, since),
+  );
+
+  const db = getDb();
+  await db.$transaction([
+    db.githubDailyStat.deleteMany({ where: { userId, day: { gte: since } } }),
+    db.githubDailyStat.createMany({
+      data: rows.map((r) => ({ userId, day: new Date(`${r.day}T00:00:00Z`), pullRequests: r.pullRequests, codeReviews: r.codeReviews })),
+    }),
+  ]);
+  return { pullRequests: authored.length, codeReviews: reviewed.length };
 }

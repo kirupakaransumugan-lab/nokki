@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, ArrowRight, BarChart3, Bell, Crown, Home, Layers, Rocket, Settings, SquareCheckBig } from "lucide-react";
+import { Activity, ArrowRight, BarChart3, Bell, Crown, FolderGit2, Home, Layers, Rocket, Settings, SquareCheckBig } from "lucide-react";
 import { Logo } from "@/frontend/components/landing/logo";
 
 export const MAIN_NAV = [
   { label: "Dashboard", href: "/dashboard", icon: Home },
   { label: "Projects", href: "/projects", icon: Layers },
+  { label: "Repos", href: "/repos", icon: FolderGit2 },
   { label: "Deployments", href: "/deploys", icon: Rocket },
   { label: "Uptime", href: "/uptime", icon: Activity },
   { label: "Tasks", href: "/tasks", icon: SquareCheckBig },

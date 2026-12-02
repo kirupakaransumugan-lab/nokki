@@ -8,6 +8,7 @@ node_modules/
 dist/
 out/
 .turbo/
+*.tsbuildinfo
 apps/desktop/src-tauri/target/
 
 # env & secrets (never commit)
@@ -23,3 +24,7 @@ test-results/
 # misc
 .DS_Store
 *.log
+
+# Playwright
+apps/web/test-results/
+apps/web/playwright-report/

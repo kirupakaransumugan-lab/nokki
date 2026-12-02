@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpRight, CircleAlert, Code2, GitPullRequest, MessageCircle } from "lucide-react";
 import type { GitHubActivity } from "@/backend/services/dashboard/types";
 import { GitHubIcon } from "@/frontend/components/landing/icons";
@@ -47,8 +48,10 @@ export function GitHubActivityPanel({ data, rangeLabel }: { data: GitHubActivity
 
       {!data.connected && (
         <p className="mt-4 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3 text-text/80">
-          GitHub isn&apos;t connected yet, so there&apos;s no activity to show. Connecting your GitHub account is coming
-          next.
+          GitHub isn&apos;t connected yet, so there&apos;s no activity to show.{" "}
+          <Link href="/settings#integrations" className="font-medium text-accent hover:underline">
+            Connect GitHub in Settings
+          </Link>
         </p>
       )}
 

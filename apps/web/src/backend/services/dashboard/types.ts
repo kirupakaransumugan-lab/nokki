@@ -16,7 +16,7 @@ export type GitHubActivity = {
   contributions: number;
   trend: Trend;
   weeks: HeatmapWeek[];
-  /** null = not synced yet (needs pull_requests table / GitHub sync) */
+  /** null = GitHub not connected (pullRequests / codeReviews come from github_daily_stats) */
   totals: { commits: number; pullRequests: number | null; issues: number; codeReviews: number | null };
 };
 
@@ -46,6 +46,8 @@ export type ProjectSummary = {
   type: "web_app" | "api" | "full_stack" | "website" | "mobile" | "other";
   icon: string;
   health: ProjectHealth | null;
+  /** set when the project has an uptime monitor; the dashboard links to its detail page */
+  monitorId: string | null;
 };
 
 export type DashboardOverview = {

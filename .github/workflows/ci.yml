@@ -31,3 +31,10 @@ jobs:
 
       - name: Unit tests
         run: pnpm --filter @pingboard/web test
+
+      # The worker type-checks the web job code it runs, so this also catches web/worker drift.
+      - name: Worker type-check
+        run: pnpm --filter @pingboard/worker typecheck
+
+      - name: Worker unit tests
+        run: pnpm --filter @pingboard/worker test

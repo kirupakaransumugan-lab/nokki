@@ -9,6 +9,7 @@ import { channelAvailability, sendToChannel } from "@/backend/services/alerts/se
 import { verifyGitHubToken } from "@/backend/services/integrations/github";
 import { fetchProviderData, ProviderAuthError } from "@/backend/services/integrations/providers";
 import { syncIntegration } from "@/backend/services/integrations/sync";
+import { webhookInfo } from "@/backend/webhooks/handler";
 
 // ---------------------------------------------------------------- profile
 
@@ -53,6 +54,7 @@ export async function getSettings(userId: string) {
       status: i.status,
       lastSyncedAt: i.lastSyncedAt?.toISOString() ?? null,
       projectCount: i._count.projects,
+      webhook: webhookInfo(i.id, i.provider),
     })),
   };
 }
