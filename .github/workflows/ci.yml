@@ -1,0 +1,33 @@
+# CI (PRD section 5): type-check and unit tests on every pull request and push to main.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Enable pnpm (version pinned in package.json)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Only generates TypeScript types; no database connection is needed.
+      - name: Generate Prisma client
+        run: pnpm --filter @pingboard/db db:generate
+
+      - name: Type-check
+        run: pnpm --filter @pingboard/web typecheck
+
+      - name: Unit tests
+        run: pnpm --filter @pingboard/web test
