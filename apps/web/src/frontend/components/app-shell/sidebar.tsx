@@ -51,7 +51,10 @@ export function Sidebar() {
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <aside className="relative hidden w-[280px] shrink-0 flex-col overflow-hidden border-r border-white/5 bg-[#0c0816] px-5 py-8 lg:flex">
+    // Sticky + full viewport height: the sidebar stays put while only the page content scrolls.
+    <aside className="sticky top-0 hidden h-screen w-[280px] shrink-0 overflow-hidden border-r border-white/5 bg-[#0c0816] lg:block">
+      {/* Inner column scrolls only if the window is shorter than the sidebar's content. */}
+      <div className="relative z-10 flex h-full flex-col overflow-y-auto px-5 py-8">
       <div className="px-4">
         <Logo />
       </div>
@@ -70,7 +73,7 @@ export function Sidebar() {
         ))}
       </nav>
 
-      <div className="relative z-10 mt-auto rounded-3xl border border-accent/30 bg-linear-to-br from-[#2a1d4d]/80 to-[#160f2b]/80 p-6">
+      <div className="relative mt-auto shrink-0 rounded-3xl border border-accent/30 bg-linear-to-br from-[#2a1d4d]/80 to-[#160f2b]/80 p-6">
         <Crown className="h-7 w-7 fill-accent-2 text-accent-2" aria-hidden="true" />
         <p className="mt-3 text-[22px] font-semibold">Upgrade to Pro</p>
         <p className="mt-1 text-[16px] leading-relaxed text-text/80">
@@ -83,6 +86,7 @@ export function Sidebar() {
           Upgrade Now
           <ArrowRight className="h-5 w-5" aria-hidden="true" />
         </Link>
+      </div>
       </div>
 
       <div
