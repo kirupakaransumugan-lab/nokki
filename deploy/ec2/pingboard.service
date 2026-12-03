@@ -14,7 +14,9 @@ WorkingDirectory=/opt/pingboard/apps/web
 EnvironmentFile=/etc/pingboard/pingboard.env
 Environment=NODE_ENV=production
 Environment=PORT=3000
-ExecStart=/usr/bin/corepack pnpm start
+# Start Next.js directly with node: no pnpm/corepack at runtime, so no home-folder cache is needed
+# (ProtectHome=true below hides /home from the service).
+ExecStart=/usr/bin/node /opt/pingboard/apps/web/node_modules/next/dist/bin/next start
 Restart=always
 RestartSec=5
 
